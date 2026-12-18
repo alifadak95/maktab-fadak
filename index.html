@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مكتب فدك · الإصدار 2.0.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Cairo', 'sans-serif'] } } }
+    };
+  </script>
+  <style>
+    :root { --fs: 15px; }
+    html { font-size: var(--fs); font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #F1F5F9; color: #0F172A; overflow-x: hidden; }
+    html.dark body { background: #090D16; color: #F8FAFC; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; }
+    html.dark .card { background: #111827; border-color: #1F2937; }
+    .hero { background: linear-gradient(135deg, #0F296D 0%, #1D4ED8 60%, #2563EB 100%); }
+    .pill { background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); }
+
+    /* حركات خفيفة للملصقات المتحركة لمشتركي تيليجرام */
+    @keyframes floatBob { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.1); } }
+    @keyframes pulsePop { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.14) rotate(5deg); } }
+    .stk-bob { display: inline-block; animation: floatBob 2.2s ease-in-out infinite; }
+    .stk-pop { display: inline-block; animation: pulsePop 2s ease-in-out infinite; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #pdfModal, #pdfModal * { visibility: visible !important; }
+      #pdfModal { position: fixed !important; inset: 0 !important; background: #fff !important; }
+      #pdfBtns { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- شاشة البداية (Splash) بشعار مكتب فدك -->
+  <div id="splashScreen" class="fixed inset-0 z-50 bg-white dark:bg-[#090D16] flex flex-col items-center justify-center transition-opacity duration-300">
+    <div class="w-20 h-20 rounded-3xl hero text-white flex items-center justify-center shadow-xl mb-3">
+      <svg class="w-11 h-11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+      </svg>
+    </div>
+    <h1 class="text-lg font-extrabold text-blue-700 dark:text-blue-400">مكتب فدك</h1>
+    <p class="text-[11px] font-bold text-slate-400 mt-0.5">إدارة الديون والخدمات · 2.0.0</p>
+  </div>
+
+  <!-- إشعار سريع -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 dark:bg-blue-600 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg"></div>
+
+  <!-- شاشة القفل -->
+  <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-5">
+    <div class="card w-full max-w-xs rounded-3xl p-6 text-center space-y-3">
+      <div class="w-12 h-12 rounded-2xl hero text-white flex items-center justify-center mx-auto text-xl font-extrabold">🔒</div>
+      <h2 class="text-sm font-extrabold">مكتب فدك مقفل</h2>
+      <input id="unlockPin" type="password" inputmode="numeric" maxlength="6" placeholder="أدخل الرمز السري" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 py-2.5 text-center font-extrabold outline-none" />
+      <button onclick="checkUnlock()" class="w-full py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-extrabold">فتح</button>
+    </div>
+  </div>
+
+  <!-- الحاوية الرئيسية (ترسم التبويب النشط فقط لأقصى سرعة) -->
+  <main id="app" class="max-w-md mx-auto px-3 pt-3 space-y-2.5"></main>
+
+  <!-- الشريط السفلي الثابت (6 أزرار) -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-40 card rounded-full shadow-xl px-2 py-1.5 flex items-center justify-between gap-1">
+    <button onclick="go('home')" id="nav-home" class="nav-btn flex items-center gap-1.5 px-3 py-2 rounded-full pill text-white text-[11px] font-extrabold">
+      <span>🏠</span><span class="nav-lbl" data-ar="الرئيسية" data-en="Home">الرئيسية</span>
+    </button>
+    <button onclick="go('people')" id="nav-people" class="nav-btn flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 text-[11px] font-extrabold">
+      <span>👥</span><span class="nav-lbl hidden" data-ar="الأشخاص" data-en="People">الأشخاص</span>
+    </button>
+    <button onclick="go('debts')" id="nav-debts" class="nav-btn flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 text-[11px] font-extrabold">
+      <span>💳</span><span class="nav-lbl hidden" data-ar="الديون" data-en="Debts">الديون</span>
+    </button>
+    <button onclick="go('add')" class="w-11 h-11 rounded-full hero text-white text-lg font-extrabold shadow-md -mt-3 border-4 border-[#F1F5F9] dark:border-[#090D16] flex items-center justify-center shrink-0">+</button>
+    <button onclick="go('logs')" id="nav-logs" class="nav-btn flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 text-[11px] font-extrabold">
+      <span>🕒</span><span class="nav-lbl hidden" data-ar="السجل" data-en="Log">السجل</span>
+    </button>
+    <button onclick="go('settings')" id="nav-settings" class="nav-btn flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 text-[11px] font-extrabold">
+      <span>⚙️</span><span class="nav-lbl hidden" data-ar="الإعدادات" data-en="Settings">الإعدادات</span>
+    </button>
+  </nav>
+
+  <!-- نافذة كشف الحساب PDF -->
+  <div id="pdfModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="card w-full max-w-lg rounded-3xl p-4 space-y-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+        <div>
+          <h3 id="pdfTitle" class="text-sm font-extrabold">مكتب فدك · كشف الديون</h3>
+          <p id="pdfDate" class="text-[10px] text-slate-400"></p>
+        </div>
+        <button onclick="document.getElementById('pdfModal').classList.add('hidden')" class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">✕</button>
+      </div>
+      <div id="pdfSummary" class="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-2 text-center text-xs"></div>
+      <table class="w-full text-[11px] text-right border-collapse">
+        <thead>
+          <tr class="bg-blue-600 text-white">
+            <th class="p-2">الاسم</th><th class="p-2">المبلغ</th><th class="p-2">المسدد</th><th class="p-2">المتبقي</th><th class="p-2">الموعد</th>
+          </tr>
+        </thead>
+        <tbody id="pdfBody" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+      </table>
+      <div id="pdfBtns" class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="window.print()" class="py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-extrabold">🖨️ طباعة / PDF</button>
+        <button onclick="downloadPdfHtml()" class="py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold">⬇️ تنزيل الكشف</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة التسديد السفلية -->
+  <div id="settleModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="card w-full max-w-md rounded-3xl p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <div>
+          <span class="text-[10px] text-slate-400">تسديد دفعة</span>
+          <h3 id="stlName" class="text-sm font-extrabold"></h3>
+        </div>
+        <span id="stlRem" class="text-xs font-extrabold text-rose-600"></span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs font-extrabold">
+        <button type="button" onclick="setSettleFull(true)" id="stlBtnFull" class="py-2 rounded-2xl bg-blue-600 text-white">تسديد كامل</button>
+        <button type="button" onclick="setSettleFull(false)" id="stlBtnPart" class="py-2 rounded-2xl bg-slate-100 dark:bg-slate-800">تسديد جزئي</button>
+      </div>
+      <input id="stlAmt" type="number" min="250" step="250" class="w-full rounded-2xl border-2 border-blue-600 bg-transparent py-2 text-center text-base font-extrabold outline-none" />
+      <input id="stlNote" type="text" placeholder="ملاحظة (اختياري)" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs outline-none" />
+      <button onclick="confirmSettle()" class="w-full py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-extrabold">تأكيد التسديد</button>
+    </div>
+  </div>
+
+  <!-- نافذة تأكيد الحذف العامة -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="card w-full max-w-xs rounded-3xl p-5 text-center space-y-3">
+      <div class="text-2xl">🗑️</div>
+      <h3 id="cfmTitle" class="text-sm font-extrabold">تأكيد الحذف</h3>
+      <p id="cfmDesc" class="text-xs text-slate-400"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="cfmOkBtn" class="py-2 rounded-2xl bg-rose-600 text-white text-xs font-extrabold">تأكيد</button>
+        <button onclick="document.getElementById('confirmModal').classList.add('hidden')" class="py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dOffset = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().split('T')[0]; };
+    const nowTxt = () => new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' }) + ' · ' + new Date().toLocaleDateString('ar-IQ');
+    const iqd = (n) => Number(n || 0).toLocaleString('en-US') + ' د.ع';
+    const diffDays = (ds) => { if (!ds) return 99; const a = new Date(); a.setHours(0,0,0,0); const b = new Date(ds); b.setHours(0,0,0,0); return Math.round((b - a) / 86400000); };
+
+    const STICKERS = [
+      { e: '✈️', lbl: 'طائرة', pack: '✈️🌍🎫', anim: 'stk-bob' },
+      { e: '🔥', lbl: 'عرض ناري', pack: '🔥⚡💥', anim: 'stk-pop' },
+      { e: '🎫', lbl: 'تذكرة', pack: '🎫🛫🛬', anim: 'stk-bob' },
+      { e: '👑', lbl: 'VIP', pack: '👑💎✨', anim: 'stk-pop' },
+      { e: '🧳', lbl: 'حقيبة سفر', pack: '🧳✈️🌟', anim: 'stk-bob' },
+      { e: '🏨', lbl: 'فندق', pack: '🏨🌴☀️', anim: 'stk-pop' },
+      { e: '📅', lbl: 'موعد', pack: '📅⏰✅', anim: 'stk-bob' },
+      { e: '💰', lbl: 'سعر خاص', pack: '💰💵🏷️', anim: 'stk-pop' }
+    ];
+
+    const DEFAULT_POSTS = [
+      "وجهتك علينا.. وذكرياتك عليك ✈️\n[الوجهة] بانتظارك بأفضل العروض.\n💰 السعر: [السعر]\n📅 [التاريخ] • ⏰ [الوقت]\nفدك للسفر والسياحة | رحلتك تبدأ بثقة.",
+      "مو كل رحلة مجرد سفر.. بعض الوجهات تصنع ذكريات العمر 🌍\n\n✈️ [الوجهة]\n💵 [السعر]\n📆 [التاريخ] ([الوقت])\n\nللحجز: مكتب فدك للسفر والسياحة.",
+      "🚀 عرض يستحق الحجز!\n\nمن [مدينة الانطلاق] إلى [الوجهة]\n📅 موعد الرحلة: [التاريخ] | ⏰ [الوقت]\n💰 السعر: [السعر]\n\nاحجز مكانك وخلي وجهتك علينا.",
+      "خلّي خططك تصير واقع ✈️\n\n[الوجهة] بسعر [السعر]\nموعد السفر: [التاريخ] • [الوقت]\n\nفدك.. نختصر عليك طريق الرحلة.",
+      "📍 وجهة جديدة.. فرصة جديدة!\n\nرحلتك إلى [الوجهة]\nبسعر [السعر]\nالانطلاق: [التاريخ] الساعة [الوقت]\n\nالحجز متوفر لدى مكتب فدك.",
+      "✈️ تذكرتك للوجهة اللي تحلم بيها صارت أقرب!\n\n🌍 [الوجهة]\n💰 [السعر]\n📅 [التاريخ] • ⏰ [الوقت]\n\nفدك للسفر والسياحة.",
+      "🔥 تخفيض لفترة محدودة على تذاكر السفر!\n\n🛫 من: [مدينة الانطلاق]\n🛬 إلى: [الوجهة]\n💵 السعر الخاص: [السعر]\n📅 التاريخ: [التاريخ] ([الوقت])\n\nسارع بالحجز | مكتب فدك.",
+      "🌟 سافر براحة بال وأقل الأسعار!\n\nوجهة الرحلة: [الوجهة] ✈️\nتاريخ الانطلاق: [التاريخ] • [الوقت]\nالتكلفة: [السعر] فقط!\n\nمكتب فدك للسفر والسياحة.",
+      "🧳 جهّز جنطتك.. الرحلة الجاية غير!\n\n✈️ الوجهة: [الوجهة]\n💰 السعر: [السعر]\n📆 الموعد: [التاريخ] | ⏰ [الوقت]\n\nاحجز تذكرتك الآن عبر مكتب فدك.",
+      "💎 عروض النخبة للمسافرين من [مدينة الانطلاق]!\n\n🌍 المحطة القادمة: [الوجهة]\n💵 السعر: [السعر]\n📅 التاريخ: [التاريخ] • [الوقت]\n\nمكتب فدك للسفر والسياحة.",
+      "⚡ مقاعد محدودة جداً بالسعر المخفّض!\n\nمن [مدينة الانطلاق] ➔ [الوجهة]\n💰 [السعر]\n📅 [التاريخ] • ⏰ [الوقت]\n\nراسلنا الآن لتثبيت حجزك | مكتب فدك.",
+      "👨‍👩‍👧‍👦 عروض العوائل بأفضل الأسعار!\n\n✈️ رحلتكم إلى [الوجهة]\n💵 ابتداءً من: [السعر]\n📆 بتاريخ: [التاريخ] ([الوقت])\n\nفدك للسفر والسياحة.. ثقة وأمان.",
+      "🎫 تذكرتك جاهزة وبأفضل سعر بالسوق!\n\n🛫 الانطلاق: [مدينة الانطلاق]\n🛬 الوصول: [الوجهة]\n💰 السعر: [السعر]\n📅 التاريخ: [التاريخ] • [الوقت]\n\nمكتب فدك للسفر والسياحة.",
+      "📣 إعلان رحلة جديدة ومميزة!\n\n✈️ الوجهة: [الوجهة]\n💵 السعر: [السعر]\n📅 موعد الانطلاق: [التاريخ] الساعة [الوقت]\n\nللحجز والاستفسار: مكتب فدك للسفر والسياحة."
+    ];
+
+    const DEFAULT_AIRLINES = [
+      { id: 'f1', name: 'رحلات كوكل (Google Flights)', url: 'https://www.google.com/travel/flights?hl=ar', desc: 'مقارنة أسعار التذاكر المباشرة', builtin: true },
+      { id: 'f2', name: 'الخطوط الجوية العراقية', url: 'https://www.ia.iq/', desc: 'الناقل الوطني العراقي', builtin: true },
+      { id: 'f3', name: 'فلاي بغداد (Fly Baghdad)', url: 'https://www.flybaghdad.net/', desc: 'رحلات بغداد، النجف، أربيل، إسطنبول، دبي', builtin: true },
+      { id: 'f4', name: 'طيران الشرق الأوسط (MEA)', url: 'https://www.mea.com.lb/', desc: 'رحلات مباشرة بين العراق وبيروت', builtin: true },
+      { id: 'f5', name: 'الملكية الأردنية (Royal Jordanian)', url: 'https://www.rj.com/', desc: 'رحلات بغداد، البصرة، أربيل، عمّان', builtin: true },
+      { id: 'f6', name: 'فلاي دبي (flydubai)', url: 'https://www.flydubai.com/ar/', desc: 'رحلات يومية إلى دبي', builtin: true },
+      { id: 'f7', name: 'العربية للطيران (Air Arabia)', url: 'https://www.airarabia.com/ar', desc: 'رحلات اقتصادية إلى الشارقة وأبوظبي', builtin: true },
+      { id: 'f8', name: 'الخطوط التركية (Turkish Airlines)', url: 'https://www.turkishairlines.com/', desc: 'رحلات إسطنبول وأوروبا', builtin: true }
+    ];
+
+    const DEFAULT_PLATFORMS = [
+      { id: 'pl1', name: 'منصة أور', url: 'https://ur.gov.iq', desc: 'بوابة الخدمات الحكومية (ur.gov.iq)', builtin: true },
+      { id: 'pl2', name: 'منصة مظلتي', url: 'https://spa.gov.iq/umbrella', desc: 'هيئة الحماية الاجتماعية', builtin: true }
+    ];
+
+    let DB = JSON.parse(localStorage.getItem('fadak_fast_v3') || 'null') || {
+      lang: 'ar',
+      pin: '',
+      remDays: 3,
+      remMsg: 'مرحباً {name}، نود تذكيركم بموعد سداد ({amount} د.ع) بتاريخ {date}. مكتب فدك.',
+      off100: 151000,
+      mkt100: 168000,
+      people: [
+        { id: 'p1', name: 'علي حسن', phone: '07735391827', deleted: false },
+        { id: 'p2', name: 'حسين كاظم', phone: '07812345678', deleted: false },
+        { id: 'p3', name: 'محمد جاسم', phone: '07709876543', deleted: false }
+      ],
+      debts: [
+        { id: 'd1', personId: 'p1', dir: 'receivable', total: 150000, paid: 0, due: dOffset(-2), note: 'سلفة شخصية' },
+        { id: 'd2', personId: 'p2', dir: 'receivable', total: 100000, paid: 0, due: dOffset(2), note: 'مستحقات خدمة' },
+        { id: 'd3', personId: 'p3', dir: 'payable', total: 75000, paid: 0, due: dOffset(6), note: 'حساب مورد' }
+      ],
+      cash: [{ id: 'c1', kind: 'in', title: 'رصيد الصندوق الافتتاحي', amount: 500000, time: nowTxt() }],
+      logs: [{ id: 'l1', text: 'تم تشغيل نظام مكتب فدك بنجاح', time: nowTxt(), color: 'blue' }],
+      platforms: DEFAULT_PLATFORMS,
+      airlines: DEFAULT_AIRLINES,
+      posts: DEFAULT_POSTS,
+      postVars: { origin: 'بغداد', dest: 'إسطنبول', price: '285$', date: '2026-12-20', time: '08:30', period: 'صباحاً' }
+    };
+
+    if (!DB.postVars.time) DB.postVars.time = '08:30';
+    if (!DB.postVars.period) DB.postVars.period = 'صباحاً';
+
+    let UNDO_STACK = [];
+    let VIEW = 'home';
+    let HOME_TAB = 'debts';
+    let PPL_FILTER = 'all';
+    let DEBT_DIR = 'receivable';
+    let DEBT_STATUS = 'all';
+    let OP_TYPE = 'receivable';
+    let SEL_PERSON = null;
+    let STL_PERSON = null;
+    let CALC_MODE = 'official';
+
+    function save() {
+      localStorage.setItem('fadak_fast_v3', JSON.stringify(DB));
+    }
+
+    function snap(label) {
+      UNDO_STACK.unshift({ label, data: JSON.stringify({ people: DB.people, debts: DB.debts, cash: DB.cash, platforms: DB.platforms, airlines: DB.airlines, posts: DB.posts }) });
+      if (UNDO_STACK.length > 20) UNDO_STACK.pop();
+    }
+
+    function addLog(text, color = 'blue', canUndo = false) {
+      DB.logs.unshift({ id: 'l' + Date.now(), text, time: nowTxt(), color, canUndo });
+      if (DB.logs.length > 60) DB.logs.pop();
+      save();
+    }
+
+    function undoNow() {
+      if (!UNDO_STACK.length) return toast('لا توجد حركة سابقة للاسترجاع');
+      const last = UNDO_STACK.shift();
+      const restored = JSON.parse(last.data);
+      Object.assign(DB, restored);
+      addLog('تم الاسترجاع والتراجع عن: ' + last.label, 'green', false);
+      render();
+      toast('تم الاسترجاع بنجاح ✓');
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.classList.add('hidden'), 2000);
+    }
+
+    function personFin(pid) {
+      let recTot = 0, recPaid = 0, recRem = 0, payTot = 0, payPaid = 0, payRem = 0, over = false, soon = false, due = '';
+      const list = DB.debts.filter(d => d.personId === pid);
+      list.forEach(d => {
+        const rem = Math.max(0, d.total - d.paid);
+        if (d.dir === 'receivable') { recTot += d.total; recPaid += d.paid; recRem += rem; }
+        else { payTot += d.total; payPaid += d.paid; payRem += rem; }
+        if (rem > 0 && d.due) {
+          const df = diffDays(d.due);
+          if (df < 0) over = true;
+          else if (df <= DB.remDays) soon = true;
+          if (!due || d.due < due) due = d.due;
+        }
+      });
+      return { list, recTot, recPaid, recRem, payTot, payPaid, payRem, over, soon, due };
+    }
+
+    function go(view, extra = null) {
+      VIEW = view;
+      if (view === 'debts' && extra) DEBT_STATUS = extra;
+      const active = { home: 'home', people: 'people', debts: 'debts', person: 'debts', logs: 'logs', settings: 'settings' }[view] || '';
+      ['home', 'people', 'debts', 'logs', 'settings'].forEach(k => {
+        const b = document.getElementById('nav-' + k);
+        const l = b.querySelector('.nav-lbl');
+        if (k === active) {
+          b.className = 'nav-btn flex items-center gap-1.5 px-3 py-2 rounded-full pill text-white text-[11px] font-extrabold';
+          l.classList.remove('hidden');
+        } else {
+          b.className = 'nav-btn flex items-center gap-1.5 p-2 rounded-full text-slate-500 dark:text-slate-400 text-[11px] font-extrabold';
+          l.classList.add('hidden');
+        }
+      });
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function toggleDark() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('fadak_dark_v3', document.documentElement.classList.contains('dark') ? '1' : '0');
+    }
+
+    function toggleLang() {
+      DB.lang = DB.lang === 'ar' ? 'en' : 'ar';
+      save();
+      document.querySelectorAll('.nav-lbl').forEach(el => { el.textContent = el.dataset[DB.lang]; });
+      render();
+    }
+
+    function setFs(px) {
+      document.documentElement.style.setProperty('--fs', px + 'px');
+      localStorage.setItem('fadak_fs_v3', px);
+      toast('تم تغيير حجم الخط');
+    }
+
+    // ==================== 1) الرئيسية (بنصوص كاملة وواضحة بدون أي قص) ====================
+    function renderHome() {
+      const actPpl = DB.people.filter(p => !p.deleted);
+      const ids = new Set(actPpl.map(p => p.id));
+      const openDebts = DB.debts.filter(d => ids.has(d.personId) && (d.total - d.paid) > 0);
+      const overCnt = openDebts.filter(d => diffDays(d.due) < 0).length;
+      const soonCnt = openDebts.filter(d => { const df = diffDays(d.due); return df >= 0 && df <= DB.remDays; }).length;
+      const totRec = openDebts.filter(d => d.dir === 'receivable').reduce((s, d) => s + (d.total - d.paid), 0);
+      const cashNet = DB.cash.reduce((s, c) => s + (c.kind === 'in' ? c.amount : -c.amount), 0);
+      const isEn = DB.lang === 'en';
+
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] text-blue-100 block">${isEn ? 'Accounting & Services' : 'لوحة التحكم والمحاسبة'}</span>
+              <h1 class="text-base font-extrabold leading-tight">${isEn ? 'Maktab Fadak' : 'مكتب فدك'}</h1>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openOp('receivable')" class="px-2.5 py-1.5 rounded-xl bg-white text-blue-700 text-[11px] font-extrabold">+ ${isEn ? 'Quick Add' : 'إضافة سريعة'}</button>
+              <button onclick="toggleLang()" class="w-8 h-8 rounded-xl bg-white/15 text-[11px] font-extrabold">${isEn ? 'AR' : 'EN'}</button>
+              <button onclick="toggleDark()" class="w-8 h-8 rounded-xl bg-white/15 text-xs">🌙</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2.5 text-center">
+            <div onclick="go('debts')" class="cursor-pointer px-1">
+              <div class="text-sm font-extrabold">${openDebts.length}</div>
+              <div class="text-[10px] text-blue-100">${isEn ? 'Total Debts' : 'عدد الديون'}</div>
+            </div>
+            <div onclick="go('debts')" class="cursor-pointer px-1">
+              <div class="text-sm font-extrabold text-amber-300">${overCnt + soonCnt}</div>
+              <div class="text-[10px] text-blue-100">${isEn ? 'Due Debts' : 'الديون المستحقة'}</div>
+            </div>
+            <div onclick="go('debts')" class="cursor-pointer px-1">
+              <div class="text-[11px] font-extrabold text-emerald-300 leading-tight">${iqd(totRec)}</div>
+              <div class="text-[10px] text-blue-100 mt-0.5">${isEn ? 'Total Amount' : 'إجمالي الديون'}</div>
+            </div>
+          </div>
+        </div>
+
+        <input type="text" oninput="filterHomeCards(this.value)" placeholder="🔍 ${isEn ? 'Search' : 'البحث'}" class="w-full card rounded-2xl px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-blue-600" />
+
+        <div class="card rounded-2xl p-1 grid grid-cols-2 gap-1">
+          <button onclick="HOME_TAB='debts';render()" class="py-2 rounded-xl text-xs font-extrabold ${HOME_TAB === 'debts' ? 'bg-blue-600 text-white' : 'text-slate-500'}">📊 ${isEn ? 'Debts' : 'الديون'}</button>
+          <button onclick="HOME_TAB='dollar';render()" class="py-2 rounded-xl text-xs font-extrabold ${HOME_TAB === 'dollar' ? 'bg-blue-600 text-white' : 'text-slate-500'}">💵 ${isEn ? 'Dollar Rates' : 'أسعار الدولار'}</button>
+        </div>
+
+        ${HOME_TAB === 'debts' ? `
+          <div id="hGrid" class="grid grid-cols-2 gap-2">
+            <div data-k="حجز طيران رحلات" onclick="go('flights')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-sky-500 flex items-center gap-2 cursor-pointer active:scale-95 transition">
+              <span class="w-8 h-8 rounded-xl bg-sky-500/15 flex items-center justify-center text-sm shrink-0">✈️</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-extrabold leading-snug">حجز طيران</div>
+                <div class="text-[9.5px] text-slate-400 leading-tight">${DB.airlines.length} شركات</div>
+              </div>
+            </div>
+
+            <div data-k="منصات اور مظلتي" onclick="go('platforms')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-teal-500 flex items-center gap-2 cursor-pointer active:scale-95 transition">
+              <span class="w-8 h-8 rounded-xl bg-teal-500/15 flex items-center justify-center text-sm shrink-0">🌐</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-extrabold leading-snug">منصات</div>
+                <div class="text-[9.5px] text-slate-400 leading-tight">أور ومظلتي</div>
+              </div>
+            </div>
+
+            <div data-k="سجل الحركات استرجاع" onclick="go('logs')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-purple-500 flex items-center justify-between gap-1 cursor-pointer active:scale-95 transition">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span class="w-7 h-7 rounded-xl bg-purple-500/15 flex items-center justify-center text-xs shrink-0">🕒</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-extrabold leading-snug">سجل الحركات</div>
+                  <div class="text-[9.5px] text-slate-400 leading-tight">استرجاع</div>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 text-[10px] font-extrabold shrink-0">${DB.logs.length}</span>
+            </div>
+
+            <a href="https://telegramvpn.org/ar/" target="_blank" data-k="بروكسيات تلكرام" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-blue-500 flex items-center gap-1.5 active:scale-95 transition">
+              <span class="w-7 h-7 rounded-xl bg-blue-500/15 flex items-center justify-center text-xs shrink-0">📡</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-extrabold leading-snug">بروكسيات تلكرام</div>
+                <div class="text-[9.5px] text-slate-400 leading-tight">فتح مباشر ↗</div>
+              </div>
+            </a>
+
+            <div data-k="ديون متاخرة" onclick="go('debts','overdue')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-rose-500 flex items-center justify-between gap-1 cursor-pointer active:scale-95 transition">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span class="w-7 h-7 rounded-xl bg-rose-500/15 flex items-center justify-center text-xs shrink-0">⚠️</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-extrabold text-rose-600 leading-snug">ديون متأخرة</div>
+                  <div class="text-[9.5px] text-slate-400 leading-tight">فات موعدها</div>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 text-[10px] font-extrabold shrink-0">${overCnt}</span>
+            </div>
+
+            <div data-k="تستحق قريبا" onclick="go('debts','soon')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-amber-500 flex items-center justify-between gap-1 cursor-pointer active:scale-95 transition">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span class="w-7 h-7 rounded-xl bg-amber-500/15 flex items-center justify-center text-xs shrink-0">🔔</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-extrabold text-amber-600 leading-snug">تستحق قريباً</div>
+                  <div class="text-[9.5px] text-slate-400 leading-tight">خلال 3 أيام</div>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 text-[10px] font-extrabold shrink-0">${soonCnt}</span>
+            </div>
+
+            <div data-k="الصندوق الرصيد" onclick="go('cashbox')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-emerald-500 flex items-center gap-2 cursor-pointer active:scale-95 transition">
+              <span class="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-sm shrink-0">💰</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-extrabold leading-snug">الصندوق</div>
+                <div class="text-[10px] font-extrabold text-emerald-600 leading-tight">${iqd(cashNet)}</div>
+              </div>
+            </div>
+
+            <div data-k="الاشخاص الحسابات" onclick="go('people')" class="hcard card rounded-2xl p-2.5 border-r-4 border-r-indigo-500 flex items-center justify-between gap-1 cursor-pointer active:scale-95 transition">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span class="w-7 h-7 rounded-xl bg-indigo-500/15 flex items-center justify-center text-xs shrink-0">👥</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-extrabold leading-snug">الأشخاص</div>
+                  <div class="text-[9.5px] text-slate-400 leading-tight">الحسابات</div>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 text-[10px] font-extrabold shrink-0">${actPpl.length}</span>
+            </div>
+          </div>
+
+          <div data-k="منشورات كليشات عروض تيليجرام ملصقات" onclick="go('posts')" class="hcard card rounded-2xl p-3 border-r-4 border-r-cyan-500 flex items-center justify-between cursor-pointer active:scale-95 transition">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-cyan-500/15 flex items-center justify-center text-base shrink-0">📢</span>
+              <div>
+                <div class="text-xs font-extrabold">منشورات وكليشات تيليجرام</div>
+                <div class="text-[10px] text-slate-400">تعديل السعر والتاريخ والوقت والملصقات المتحركة (${DB.posts.length} كليشة)</div>
+              </div>
+            </div>
+            <span class="text-slate-400 font-extrabold">←</span>
+          </div>
+
+          <a href="https://fast.com/ar/" target="_blank" data-k="اختبار السرعة انترنت fast" class="hcard card rounded-2xl p-3 border-r-4 border-r-sky-400 flex items-center justify-between active:scale-95 transition">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-sky-400/15 flex items-center justify-center text-base shrink-0">⚡</span>
+              <div>
+                <div class="text-xs font-extrabold">اختبار السرعة</div>
+                <div class="text-[10px] text-slate-400">قياس سرعة الإنترنت الفورية عبر Fast.com</div>
+              </div>
+            </div>
+            <span class="text-sky-600 text-xs font-extrabold">↗</span>
+          </a>
+        ` : renderDollarTab()}
+      `;
+    }
+
+    function filterHomeCards(q) {
+      q = q.trim().toLowerCase();
+      document.querySelectorAll('.hcard').forEach(el => {
+        el.style.display = (!q || el.dataset.k.includes(q)) ? '' : 'none';
+      });
+    }
+
+    function renderDollarTab() {
+      return `
+        <div class="card rounded-3xl p-4 border-r-4 border-r-blue-600 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-extrabold">السعر الرسمي الحكومي (البنك المركزي)</span>
+              <span class="block text-[10px] text-slate-400">سعر الصرف الرسمي المعتمد</span>
+            </div>
+            <a href="https://www.google.com/finance/quote/USD-IQD" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-[11px] font-extrabold">سعر كوكل ↗</a>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-2.5 text-center">
+            <div><span class="text-[10px] text-slate-400 block">100$ أمريكي</span><span class="text-sm font-extrabold text-blue-600">${iqd(DB.off100)}</span></div>
+            <div class="border-r border-slate-200 dark:border-slate-700"><span class="text-[10px] text-slate-400 block">1$ دولار</span><span class="text-sm font-extrabold">${iqd(Math.round(DB.off100 / 100))}</span></div>
+          </div>
+        </div>
+
+        <div class="card rounded-3xl p-4 border-r-4 border-r-emerald-500 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-extrabold">بورصة الكفاح والحارثية (السوق)</span>
+              <span class="block text-[10px] text-slate-400">اضغط لتعديل سعر السوق اليومي</span>
+            </div>
+            <input type="number" step="100" value="${DB.mkt100}" onchange="DB.mkt100=Number(this.value)||168000;save();runCalc()" class="w-28 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 text-center text-xs font-extrabold outline-none" />
+          </div>
+        </div>
+
+        <div class="card rounded-3xl p-4 border-r-4 border-r-amber-500 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold">🧮 حاسبة تحويل الدولار ⇄ الدينار</span>
+            <div class="flex gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-[10px] font-extrabold">
+              <button onclick="CALC_MODE='official';render()" class="px-2 py-1 rounded-lg ${CALC_MODE === 'official' ? 'bg-blue-600 text-white' : ''}">الرسمي</button>
+              <button onclick="CALC_MODE='market';render()" class="px-2 py-1 rounded-lg ${CALC_MODE === 'market' ? 'bg-emerald-600 text-white' : ''}">السوق</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">المبلغ بالدولار ($)</label>
+              <input id="cUsd" type="number" value="100" oninput="runCalc()" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-extrabold outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">الناتج بالدينار العراقي</label>
+              <div id="cIqdOut" class="w-full rounded-2xl bg-emerald-500/10 text-emerald-600 px-3 py-2 text-sm font-extrabold">${iqd(CALC_MODE === 'official' ? DB.off100 : DB.mkt100)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function runCalc() {
+      const usd = Number(document.getElementById('cUsd')?.value) || 0;
+      const r = CALC_MODE === 'official' ? DB.off100 : DB.mkt100;
+      const out = document.getElementById('cIqdOut');
+      if (out) out.textContent = iqd(Math.round((usd / 100) * r));
+    }
+
+    // ==================== 2) حجز الطيران ====================
+    function renderFlights() {
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button onclick="go('home')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+            <div><span class="text-[10px] text-blue-100 block">خدمات السفر</span><h2 class="text-base font-extrabold">حجز طيران</h2></div>
+          </div>
+          <button onclick="document.getElementById('addFltBox').classList.toggle('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">+ إضافة شركة</button>
+        </div>
+
+        <form id="addFltBox" onsubmit="addAirline(event)" class="hidden card rounded-3xl p-3.5 space-y-2 border-r-4 border-r-sky-500">
+          <input id="fName" required placeholder="اسم الشركة أو الموقع" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold outline-none" />
+          <input id="fUrl" required dir="ltr" placeholder="https://..." class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold outline-none" />
+          <input id="fDesc" placeholder="الوصف (اختياري)" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs outline-none" />
+          <button class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">حفظ الشركة</button>
+        </form>
+
+        <div class="space-y-2">
+          ${DB.airlines.map(a => `
+            <div class="card rounded-2xl p-3 border-r-4 border-r-sky-500 flex items-center justify-between gap-2">
+              <a href="${a.url}" target="_blank" class="flex items-center gap-2.5 min-w-0 flex-1">
+                <span class="w-9 h-9 rounded-xl bg-sky-500/15 flex items-center justify-center shrink-0">✈️</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold truncate">${a.name}</div>
+                  <div class="text-[10px] text-slate-400 truncate">${a.desc}</div>
+                </div>
+              </a>
+              ${!a.builtin ? `<button onclick="delAirline('${a.id}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 text-[10px] font-extrabold">حذف</button>` : '<span class="text-sky-600 text-xs font-extrabold">↗</span>'}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function addAirline(e) {
+      e.preventDefault();
+      const name = document.getElementById('fName').value.trim();
+      let url = document.getElementById('fUrl').value.trim();
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const desc = document.getElementById('fDesc').value.trim() || url;
+      snap('إضافة شركة طيران: ' + name);
+      DB.airlines.unshift({ id: 'f' + Date.now(), name, url, desc, builtin: false });
+      addLog('تمت إضافة شركة طيران: ' + name, 'green', true);
+      render();
+      toast('تمت إضافة الشركة');
+    }
+
+    function delAirline(id) {
+      const item = DB.airlines.find(x => x.id === id);
+      if (!item) return;
+      snap('حذف شركة طيران: ' + item.name);
+      DB.airlines = DB.airlines.filter(x => x.id !== id);
+      addLog('تم حذف شركة طيران: ' + item.name, 'red', true);
+      render();
+      toast('تم حذف الشركة');
+    }
+
+    // ==================== 3) المنصات ====================
+    function renderPlatforms() {
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button onclick="go('home')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+            <div><span class="text-[10px] text-blue-100 block">الخدمات الإلكترونية</span><h2 class="text-base font-extrabold">المنصات</h2></div>
+          </div>
+          <button onclick="document.getElementById('addPlBox').classList.toggle('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">+ إضافة منصة</button>
+        </div>
+
+        <form id="addPlBox" onsubmit="addPlatform(event)" class="hidden card rounded-3xl p-3.5 space-y-2 border-r-4 border-r-teal-500">
+          <input id="plName" required placeholder="اسم المنصة" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold outline-none" />
+          <input id="plUrl" required dir="ltr" placeholder="https://..." class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold outline-none" />
+          <input id="plDesc" placeholder="الوصف (اختياري)" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs outline-none" />
+          <button class="w-full py-2 rounded-xl bg-teal-600 text-white text-xs font-extrabold">حفظ المنصة</button>
+        </form>
+
+        <div class="space-y-2">
+          ${DB.platforms.map(p => `
+            <div class="card rounded-2xl p-3 border-r-4 border-r-teal-500 flex items-center justify-between gap-2">
+              <a href="${p.url}" target="_blank" class="flex items-center gap-2.5 min-w-0 flex-1">
+                <span class="w-9 h-9 rounded-xl bg-teal-500/15 flex items-center justify-center shrink-0">🌐</span>
+                <div class="min-w-0"><div class="text-xs font-extrabold truncate">${p.name}</div><div class="text-[10px] text-slate-400 truncate">${p.desc}</div></div>
+              </a>
+              ${!p.builtin ? `<button onclick="delPlatform('${p.id}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 text-[10px] font-extrabold">حذف</button>` : '<span class="text-teal-600 text-xs font-extrabold">↗</span>'}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function addPlatform(e) {
+      e.preventDefault();
+      const name = document.getElementById('plName').value.trim();
+      let url = document.getElementById('plUrl').value.trim();
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const desc = document.getElementById('plDesc').value.trim() || url;
+      snap('إضافة منصة: ' + name);
+      DB.platforms.push({ id: 'pl' + Date.now(), name, url, desc, builtin: false });
+      addLog('تمت إضافة منصة: ' + name, 'green', true);
+      render();
+      toast('تمت إضافة المنصة');
+    }
+
+    function delPlatform(id) {
+      const item = DB.platforms.find(x => x.id === id);
+      if (!item) return;
+      snap('حذف منصة: ' + item.name);
+      DB.platforms = DB.platforms.filter(x => x.id !== id);
+      addLog('تم حذف منصة: ' + item.name, 'red', true);
+      render();
+      toast('تم حذف المنصة');
+    }
+
+    // ==================== 4) منشورات وكليشات تيليجرام + الوقت صباحاً/مساءً + ملصقات متحركة ====================
+    function formatTpl(raw) {
+      const v = DB.postVars;
+      const fullTime = `${v.time} ${v.period}`;
+      return raw
+        .replace(/\[مدينة الانطلاق\]/g, v.origin)
+        .replace(/\[الوجهة\]/g, v.dest)
+        .replace(/\[السعر\]/g, v.price)
+        .replace(/\[التاريخ\]/g, v.date)
+        .replace(/\[الوقت\]/g, fullTime);
+    }
+
+    function updatePostVar(key, val) {
+      DB.postVars[key] = val;
+      save();
+      document.querySelectorAll('.post-pre').forEach(el => {
+        el.textContent = formatTpl(DB.posts[Number(el.dataset.idx)]);
+      });
+    }
+
+    function togglePeriod(p) {
+      DB.postVars.period = p;
+      save();
+      render();
+    }
+
+    function copyStickerPack(pack) {
+      const ta = document.createElement('textarea');
+      ta.value = pack;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast('تم نسخ الملصقات: ' + pack);
+    }
+
+    function renderPosts() {
+      const v = DB.postVars;
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button onclick="go('home')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+            <div><span class="text-[10px] text-blue-100 block">فدك للسفر والسياحة</span><h2 class="text-base font-extrabold">منشورات تيليجرام</h2></div>
+          </div>
+          <button onclick="document.getElementById('addPostBox').classList.toggle('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">+ كليشة</button>
+        </div>
+
+        <!-- ملصقات متحركة لمشتركي تيليجرام -->
+        <div class="card rounded-3xl p-3 border-r-4 border-r-indigo-500 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">✨ ملصقات متحركة (اضغط لنسخ الرموز للمنشور)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 font-extrabold">Telegram</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            ${STICKERS.map(s => `
+              <button type="button" onclick="copyStickerPack('${s.pack}')" class="rounded-2xl bg-slate-50 dark:bg-slate-800/80 py-2 px-1 flex flex-col items-center gap-1 active:scale-90 transition border border-slate-200/70 dark:border-slate-700/70">
+                <span class="text-xl ${s.anim}">${s.e}</span>
+                <span class="text-[10px] font-extrabold">${s.lbl}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- شريط تعديل الوجهة والسعر والتاريخ والوقت صباحاً / مساءً -->
+        <div class="card rounded-3xl p-3.5 space-y-2.5 border-r-4 border-r-cyan-500">
+          <div class="text-xs font-extrabold text-cyan-700 dark:text-cyan-400">✏️ تعديل العرض (يتحدث في جميع الكليشات فوراً)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">مدينة الانطلاق</label>
+              <input value="${v.origin}" oninput="updatePostVar('origin',this.value)" placeholder="بغداد" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">الوجهة</label>
+              <input value="${v.dest}" oninput="updatePostVar('dest',this.value)" placeholder="إسطنبول" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">السعر</label>
+              <input value="${v.price}" oninput="updatePostVar('price',this.value)" placeholder="285$" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-xs font-extrabold text-emerald-600 outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">التاريخ</label>
+              <input type="date" value="${v.date}" oninput="updatePostVar('date',this.value)" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">الوقت</label>
+              <input value="${v.time}" oninput="updatePostVar('time',this.value)" placeholder="08:30" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-xs font-extrabold text-center outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">الفترة</label>
+              <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-extrabold">
+                <button type="button" onclick="togglePeriod('صباحاً')" class="py-1 rounded-lg ${v.period === 'صباحاً' ? 'bg-amber-500 text-white' : 'text-slate-500'}">☀️ صباحاً</button>
+                <button type="button" onclick="togglePeriod('مساءً')" class="py-1 rounded-lg ${v.period === 'مساءً' ? 'bg-indigo-600 text-white' : 'text-slate-500'}">🌙 مساءً</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form id="addPostBox" onsubmit="addPostTpl(event)" class="hidden card rounded-3xl p-3.5 space-y-2 border-r-4 border-r-blue-600">
+          <p class="text-[10px] text-slate-400">المتغيرات: [الوجهة] · [السعر] · [التاريخ] · [الوقت] · [مدينة الانطلاق]</p>
+          <textarea id="newTplTxt" rows="3" required placeholder="اكتب نص الكليشة..." class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 p-2.5 text-xs outline-none"></textarea>
+          <button class="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold">حفظ الكليشة</button>
+        </form>
+
+        <div class="space-y-2.5">
+          ${DB.posts.map((tpl, i) => `
+            <div class="card rounded-3xl p-3.5 space-y-2.5 border-r-4 border-r-cyan-500">
+              <div class="flex justify-between items-center text-[10px]">
+                <span class="font-extrabold text-cyan-600">كليشة #${i + 1}</span>
+                ${i >= DEFAULT_POSTS.length ? `<button onclick="delPostTpl(${i})" class="text-rose-500 font-extrabold">حذف</button>` : ''}
+              </div>
+              <pre data-idx="${i}" class="post-pre whitespace-pre-wrap font-sans text-xs leading-relaxed bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-3">${formatTpl(tpl)}</pre>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="copyPost(${i})" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold">📋 نسخ المنشور</button>
+                <button onclick="shareTg(${i})" class="py-2 rounded-xl bg-cyan-600 text-white text-xs font-extrabold">✈️ نشر في تيليجرام</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function addPostTpl(e) {
+      e.preventDefault();
+      const txt = document.getElementById('newTplTxt').value.trim();
+      if (!txt) return;
+      snap('إضافة كليشة منشور');
+      DB.posts.unshift(txt);
+      addLog('تمت إضافة كليشة منشور جديدة', 'green', true);
+      render();
+      toast('تم حفظ الكليشة');
+    }
+
+    function delPostTpl(i) {
+      snap('حذف كليشة منشور');
+      DB.posts.splice(i, 1);
+      addLog('تم حذف كليشة منشور', 'red', true);
+      render();
+      toast('تم حذف الكليشة');
+    }
+
+    function copyPost(i) {
+      const ta = document.createElement('textarea');
+      ta.value = formatTpl(DB.posts[i]);
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast('تم نسخ المنشور ✓');
+    }
+
+    function shareTg(i) {
+      const txt = formatTpl(DB.posts[i]);
+      window.open('https://t.me/share/url?url=%20&text=' + encodeURIComponent(txt), '_blank');
+    }
+
+    // ==================== 5) الأشخاص والديون ====================
+    function renderPeople() {
+      const act = DB.people.filter(p => !p.deleted);
+      let cRec = 0, cPay = 0, cOver = 0, cSet = 0;
+      act.forEach(p => {
+        const f = personFin(p.id);
+        if (f.recRem > 0) cRec++;
+        if (f.payRem > 0) cPay++;
+        if (f.over) cOver++;
+        if (f.recRem === 0 && f.payRem === 0) cSet++;
+      });
+
+      const list = DB.people.filter(p => {
+        if (PPL_FILTER === 'deleted') return p.deleted;
+        if (p.deleted) return false;
+        const f = personFin(p.id);
+        if (PPL_FILTER === 'receivable') return f.recRem > 0;
+        if (PPL_FILTER === 'payable') return f.payRem > 0;
+        if (PPL_FILTER === 'overdue') return f.over;
+        if (PPL_FILTER === 'settled') return f.recRem === 0 && f.payRem === 0;
+        return true;
+      });
+
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] text-blue-100 block">قاعدة الأشخاص</span>
+              <h2 class="text-base font-extrabold">ملخص الأشخاص</h2>
+              <p class="text-[10px] text-blue-100">${act.length} شخص مسجّل</p>
+            </div>
+            <button onclick="openOp('receivable')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">+ إضافة</button>
+          </div>
+          <div class="grid grid-cols-4 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2 text-center">
+            <div><div class="text-sm font-extrabold text-emerald-300">${cRec}</div><div class="text-[10px]">إلي عليهم</div></div>
+            <div><div class="text-sm font-extrabold text-amber-300">${cPay}</div><div class="text-[10px]">عليّ إلهم</div></div>
+            <div><div class="text-sm font-extrabold text-rose-300">${cOver}</div><div class="text-[10px]">متأخرين</div></div>
+            <div><div class="text-sm font-extrabold">${cSet}</div><div class="text-[10px]">مسددين</div></div>
+          </div>
+        </div>
+
+        <input type="text" oninput="filterCardsByText('.pcard',this.value)" placeholder="🔍 البحث" class="w-full card rounded-2xl px-3.5 py-2.5 text-xs outline-none" />
+
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          ${[['all','الكل'],['receivable','إلي'],['payable','عليّ'],['overdue','متأخر'],['settled','مسدد'],['deleted','المحذوفين']].map(([k,lbl]) => `
+            <button onclick="PPL_FILTER='${k}';render()" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 ${PPL_FILTER === k ? 'bg-blue-600 text-white' : 'card'}">${lbl}</button>
+          `).join('')}
+        </div>
+
+        <div class="space-y-2">
+          ${list.length ? list.map(p => {
+            const f = personFin(p.id);
+            const amt = f.recRem > 0 ? f.recRem : f.payRem;
+            const col = f.recRem > 0 ? 'text-emerald-600' : f.payRem > 0 ? 'text-rose-600' : 'text-slate-400';
+            return `
+              <div onclick="${p.deleted ? '' : `SEL_PERSON='${p.id}';go('person')`}" class="pcard card rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer" data-txt="${p.name} ${p.phone}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-blue-600/10 text-blue-600 font-extrabold flex items-center justify-center shrink-0">${p.name.charAt(0)}</div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold truncate">${p.name}</div>
+                    <div class="text-[10px] text-slate-400" dir="ltr">${p.phone || 'بدون رقم'}</div>
+                    <div class="text-[10px] text-slate-400">موعد السداد: ${f.due || 'لا يوجد'}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                  <div class="text-left">
+                    <div class="text-xs font-extrabold ${col}">${iqd(amt)}</div>
+                  </div>
+                  ${p.deleted
+                    ? `<button onclick="restorePerson('${p.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-extrabold">استرجاع</button>`
+                    : `<button onclick="askDeletePerson('${p.id}')" class="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-extrabold">🗑️</button>`
+                  }
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="card rounded-3xl p-6 text-center text-xs text-slate-400">لا يوجد أشخاص في هذا القسم</div>`}
+        </div>
+      `;
+    }
+
+    function filterCardsByText(sel, q) {
+      q = q.trim().toLowerCase();
+      document.querySelectorAll(sel).forEach(el => {
+        el.style.display = (!q || el.dataset.txt.toLowerCase().includes(q)) ? '' : 'none';
+      });
+    }
+
+    function askDeletePerson(pid) {
+      const p = DB.people.find(x => x.id === pid);
+      if (!p) return;
+      document.getElementById('cfmTitle').textContent = 'حذف الشخص؟';
+      document.getElementById('cfmDesc').textContent = `سيتم نقل "${p.name}" إلى المحذوفين مع إمكانية الاسترجاع.`;
+      document.getElementById('cfmOkBtn').onclick = () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        snap('حذف الشخص: ' + p.name);
+        p.deleted = true;
+        addLog(`تم حذف الشخص "${p.name}" ونقله إلى المحذوفين`, 'red', true);
+        if (VIEW === 'person') go('people'); else render();
+        toast('تم الحذف');
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function restorePerson(pid) {
+      const p = DB.people.find(x => x.id === pid);
+      if (!p) return;
+      p.deleted = false;
+      addLog(`تم استرجاع الشخص "${p.name}"`, 'green', false);
+      render();
+      toast('تم استرجاع الشخص');
+    }
+
+    function renderDebts() {
+      const act = DB.people.filter(p => !p.deleted);
+      let sumDir = 0, cnt = 0, overCnt = 0;
+      const cards = [];
+
+      act.forEach(p => {
+        const f = personFin(p.id);
+        const amt = DEBT_DIR === 'receivable' ? f.recRem : f.payRem;
+        if (amt <= 0) return;
+        sumDir += amt;
+        cnt++;
+        if (f.over) overCnt++;
+        if (DEBT_STATUS === 'overdue' && !f.over) return;
+        if (DEBT_STATUS === 'soon' && !f.soon) return;
+
+        const cls = f.over ? 'border-r-4 border-r-rose-600 bg-rose-50/60 dark:bg-rose-950/20'
+                  : f.soon ? 'border-r-4 border-r-amber-500 bg-amber-50/60 dark:bg-amber-950/20'
+                  : 'border-r-4 border-r-blue-500';
+
+        cards.push(`
+          <div onclick="SEL_PERSON='${p.id}';go('person')" data-txt="${p.name} ${p.phone}" class="dcard card ${cls} rounded-2xl p-3 flex items-center justify-between gap-2 cursor-pointer">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-blue-600/10 text-blue-600 font-extrabold flex items-center justify-center shrink-0">${p.name.charAt(0)}</div>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">${p.name}</div>
+                <div class="text-xs font-extrabold ${f.over ? 'text-rose-600' : 'text-blue-600'}">${iqd(amt)}</div>
+                <div class="text-[10px] text-slate-400">موعد السداد: ${f.due || 'غير محدد'}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+              <button onclick="openSettle('${p.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold">تسديد</button>
+              <button onclick="openOp('${DEBT_DIR}','${p.id}')" class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 text-sm font-extrabold">+</button>
+            </div>
+          </div>
+        `);
+      });
+
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] text-blue-100 block">المحاسبة</span>
+              <h2 class="text-base font-extrabold">ملخص الديون</h2>
+              <p class="text-[10px] text-blue-100">إجمالي المبالغ المستحقة على الأشخاص</p>
+            </div>
+            <button onclick="openPdf(null)" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">📄 PDF</button>
+          </div>
+          <div class="grid grid-cols-3 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2 text-center">
+            <div class="px-1"><div class="text-[11px] font-extrabold text-rose-300 leading-tight">${iqd(sumDir)}</div><div class="text-[10px]">إجمالي الديون</div></div>
+            <div><div class="text-xs font-extrabold">${cnt} شخص</div><div class="text-[10px]">عدد المدينين</div></div>
+            <div><div class="text-xs font-extrabold text-amber-300">${overCnt}</div><div class="text-[10px]">متأخرة</div></div>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input type="text" oninput="filterCardsByText('.dcard',this.value)" placeholder="🔍 البحث" class="flex-1 card rounded-2xl px-3.5 py-2.5 text-xs outline-none" />
+          <button onclick="DEBT_STATUS=DEBT_STATUS==='all'?'overdue':DEBT_STATUS==='overdue'?'soon':'all';render()" class="px-3 rounded-2xl card text-[11px] font-extrabold text-blue-600">
+            ${DEBT_STATUS === 'all' ? 'الكل' : DEBT_STATUS === 'overdue' ? 'متأخرة' : 'قريباً'}
+          </button>
+        </div>
+
+        <div class="card rounded-2xl p-1 grid grid-cols-2 gap-1">
+          <button onclick="DEBT_DIR='receivable';render()" class="py-2 rounded-xl text-xs font-extrabold ${DEBT_DIR === 'receivable' ? 'bg-blue-600 text-white' : 'text-slate-500'}">إلي على الناس</button>
+          <button onclick="DEBT_DIR='payable';render()" class="py-2 rounded-xl text-xs font-extrabold ${DEBT_DIR === 'payable' ? 'bg-blue-600 text-white' : 'text-slate-500'}">عليّ للناس</button>
+        </div>
+
+        <div class="space-y-2">${cards.join('') || '<div class="card rounded-3xl p-6 text-center text-xs text-slate-400">لا توجد ديون مطابقة</div>'}</div>
+      `;
+    }
+
+    function openSettle(pid) {
+      const p = DB.people.find(x => x.id === pid);
+      const f = personFin(pid);
+      const rem = f.recRem > 0 ? f.recRem : f.payRem;
+      if (!p || rem <= 0) return;
+      STL_PERSON = pid;
+      document.getElementById('stlName').textContent = p.name;
+      document.getElementById('stlRem').textContent = iqd(rem);
+      document.getElementById('stlAmt').value = rem;
+      document.getElementById('stlNote').value = '';
+      setSettleFull(true);
+      document.getElementById('settleModal').classList.remove('hidden');
+    }
+
+    function setSettleFull(isFull) {
+      const f = personFin(STL_PERSON);
+      const rem = f.recRem > 0 ? f.recRem : f.payRem;
+      document.getElementById('stlBtnFull').className = isFull ? 'py-2 rounded-2xl bg-blue-600 text-white' : 'py-2 rounded-2xl bg-slate-100 dark:bg-slate-800';
+      document.getElementById('stlBtnPart').className = !isFull ? 'py-2 rounded-2xl bg-blue-600 text-white' : 'py-2 rounded-2xl bg-slate-100 dark:bg-slate-800';
+      document.getElementById('stlAmt').value = isFull ? rem : Math.round(rem / 2);
+    }
+
+    function confirmSettle() {
+      const amt = Number(document.getElementById('stlAmt').value) || 0;
+      const note = document.getElementById('stlNote').value.trim();
+      if (amt <= 0) return;
+      const p = DB.people.find(x => x.id === STL_PERSON);
+      snap('تسديد دفعة لـ ' + p.name);
+      let left = amt;
+      DB.debts.filter(d => d.personId === STL_PERSON && (d.total - d.paid) > 0).forEach(d => {
+        if (left <= 0) return;
+        const pay = Math.min(d.total - d.paid, left);
+        d.paid += pay;
+        left -= pay;
+      });
+      DB.cash.unshift({ id: 'c' + Date.now(), kind: 'in', title: `تسديد من ${p.name}${note ? ' (' + note + ')' : ''}`, amount: amt, time: nowTxt() });
+      addLog(`${p.name} سدد دفعة بقيمة ${iqd(amt)}`, 'blue', true);
+      document.getElementById('settleModal').classList.add('hidden');
+      render();
+      toast('تم تأكيد التسديد');
+    }
+
+    function renderPersonAccount() {
+      const p = DB.people.find(x => x.id === SEL_PERSON);
+      if (!p) return renderPeople();
+      const f = personFin(p.id);
+      const tot = f.recTot + f.payTot, paid = f.recPaid + f.payPaid, rem = f.recRem + f.payRem;
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <button onclick="go('debts')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+              <div><h2 class="text-base font-extrabold">${p.name}</h2><p class="text-[10px] text-blue-100" dir="ltr">${p.phone || ''}</p></div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="openPdf('${p.id}')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">PDF</button>
+              <button onclick="askDeletePerson('${p.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">🗑️</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2 text-center">
+            <div><div class="text-[10px]">الإجمالي</div><div class="text-xs font-extrabold">${iqd(tot)}</div></div>
+            <div><div class="text-[10px]">المسدد</div><div class="text-xs font-extrabold text-emerald-300">${iqd(paid)}</div></div>
+            <div><div class="text-[10px]">المتبقي</div><div class="text-xs font-extrabold text-amber-300">${iqd(rem)}</div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-xs font-extrabold">
+          <button onclick="openOp('receivable','${p.id}')" class="py-2.5 rounded-2xl bg-emerald-600 text-white">+ دين</button>
+          <button onclick="openSettle('${p.id}')" class="py-2.5 rounded-2xl bg-blue-600 text-white">تسديد</button>
+          <button onclick="waRemind('${p.id}')" class="py-2.5 rounded-2xl bg-teal-600 text-white">واتساب</button>
+        </div>
+
+        <div class="space-y-2">
+          ${f.list.map(d => `
+            <div class="card rounded-2xl p-3 flex justify-between items-center">
+              <div>
+                <div class="text-xs font-extrabold">${d.dir === 'receivable' ? 'دين إلي' : 'دين عليّ'} · ${d.note}</div>
+                <div class="text-[10px] text-slate-400">الموعد: ${d.due} · المسدد: ${iqd(d.paid)}</div>
+              </div>
+              <div class="text-xs font-extrabold text-rose-600">${iqd(d.total - d.paid)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function waRemind(pid) {
+      const p = DB.people.find(x => x.id === pid);
+      const f = personFin(pid);
+      const txt = DB.remMsg.replace('{name}', p.name).replace('{amount}', (f.recRem || f.payRem).toLocaleString('en-US')).replace('{date}', f.due || '');
+      let ph = (p.phone || '').replace(/\D/g, '');
+      if (ph.startsWith('0')) ph = '964' + ph.slice(1);
+      window.open(`https://wa.me/${ph}?text=${encodeURIComponent(txt)}`, '_blank');
+    }
+
+    // ==================== 6) إضافة وتفاصيل العملية ====================
+    function openOp(type, pid = '') {
+      OP_TYPE = type;
+      SEL_PERSON = pid || null;
+      go('op-form');
+    }
+
+    function renderAddSelect() {
+      const items = [
+        ['receivable', 'دين إلي', 'شخص استلف مني', 'border-r-emerald-500', '⬇️'],
+        ['payable', 'دين عليّ', 'أنا استلفت من شخص', 'border-r-amber-500', '⬆️'],
+        ['payment', 'تسديد دفعة', 'شخص سدد جزء أو كامل', 'border-r-blue-500', '✅'],
+        ['expense', 'مصروف', 'فلوس طلعت من الصندوق', 'border-r-slate-400', '🧾']
+      ];
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center gap-2.5">
+          <button onclick="go('home')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+          <div><span class="text-[10px] text-blue-100 block">إضافة جديدة</span><h2 class="text-base font-extrabold">اختر نوع العملية</h2></div>
+        </div>
+        <div class="space-y-2.5">
+          ${items.map(([k, t, d, b, ic]) => `
+            <div onclick="openOp('${k}')" class="card rounded-3xl p-3.5 border-r-4 ${b} flex items-center justify-between cursor-pointer active:scale-95 transition">
+              <div class="flex items-center gap-3"><span class="text-xl">${ic}</span><div><div class="text-xs font-extrabold">${t}</div><div class="text-[10px] text-slate-400">${d}</div></div></div>
+              <span class="text-slate-400 font-extrabold">←</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderOpForm() {
+      const titles = { receivable: 'دين إلي', payable: 'دين عليّ', payment: 'تسديد دفعة', expense: 'مصروف' };
+      const pre = DB.people.find(x => x.id === SEL_PERSON);
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button onclick="go('add')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+            <div><span class="text-[10px] text-blue-100 block">تفاصيل العملية</span><h2 class="text-base font-extrabold">${titles[OP_TYPE]}</h2></div>
+          </div>
+          <button onclick="go('add')" class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-extrabold">تغيير</button>
+        </div>
+
+        <form onsubmit="submitOp(event)" class="card rounded-3xl p-4 space-y-2.5">
+          ${OP_TYPE !== 'expense' ? `
+            <select id="opSelP" onchange="fillOpPerson(this.value)" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-xs font-bold outline-none">
+              <option value="">-- شخص جديد --</option>
+              ${DB.people.filter(p => !p.deleted).map(p => `<option value="${p.id}" ${SEL_PERSON === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
+            </select>
+            <input id="opName" required value="${pre ? pre.name : ''}" placeholder="اسم الشخص" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-xs font-bold outline-none" />
+            <input id="opPhone" dir="ltr" value="${pre ? pre.phone : ''}" placeholder="رقم الهاتف (0770...)" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-xs font-bold outline-none" />
+          ` : ''}
+          <input id="opAmt" type="number" required min="250" step="250" placeholder="المبلغ بالدينار العراقي (د.ع)" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-extrabold outline-none" />
+          ${(OP_TYPE === 'receivable' || OP_TYPE === 'payable') ? `<input id="opDue" type="date" value="${dOffset(7)}" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-xs font-bold outline-none" />` : ''}
+          <input id="opNote" placeholder="ملاحظة (اختياري)" class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-xs outline-none" />
+          <button class="w-full py-3 rounded-2xl bg-blue-600 text-white text-xs font-extrabold">حفظ العملية</button>
+        </form>
+      `;
+    }
+
+    function fillOpPerson(pid) {
+      const p = DB.people.find(x => x.id === pid);
+      document.getElementById('opName').value = p ? p.name : '';
+      document.getElementById('opPhone').value = p ? p.phone : '';
+    }
+
+    function submitOp(e) {
+      e.preventDefault();
+      const amt = Number(document.getElementById('opAmt').value) || 0;
+      const note = document.getElementById('opNote').value.trim();
+      if (amt <= 0) return;
+
+      if (OP_TYPE === 'expense') {
+        snap('مصروف: ' + iqd(amt));
+        DB.cash.unshift({ id: 'c' + Date.now(), kind: 'out', title: note || 'مصروف', amount: amt, time: nowTxt() });
+        addLog(`تم تسجيل مصروف بقيمة ${iqd(amt)}`, 'red', true);
+        go('home');
+        return toast('تم حفظ المصروف');
+      }
+
+      const selId = document.getElementById('opSelP').value;
+      const name = document.getElementById('opName').value.trim();
+      const phone = document.getElementById('opPhone').value.trim();
+      let person = DB.people.find(x => x.id === selId) || DB.people.find(x => x.name === name && !x.deleted);
+      if (!person) {
+        person = { id: 'p' + Date.now(), name, phone, deleted: false };
+        DB.people.unshift(person);
+      } else if (phone) person.phone = phone;
+
+      const due = document.getElementById('opDue')?.value || dOffset(7);
+      if (OP_TYPE === 'receivable') {
+        snap('دين إلي على ' + person.name);
+        DB.debts.unshift({ id: 'd' + Date.now(), personId: person.id, dir: 'receivable', total: amt, paid: 0, due, note: note || 'دين' });
+        DB.cash.unshift({ id: 'c' + Date.now(), kind: 'out', title: 'دين إلي: ' + person.name, amount: amt, time: nowTxt() });
+        addLog(`تمت إضافة دين إلي على ${person.name} بقيمة ${iqd(amt)}`, 'green', true);
+      } else if (OP_TYPE === 'payable') {
+        snap('دين عليّ لـ ' + person.name);
+        DB.debts.unshift({ id: 'd' + Date.now(), personId: person.id, dir: 'payable', total: amt, paid: 0, due, note: note || 'دين عليّ' });
+        DB.cash.unshift({ id: 'c' + Date.now(), kind: 'in', title: 'دين عليّ من: ' + person.name, amount: amt, time: nowTxt() });
+        addLog(`تمت إضافة دين عليّ لصالح ${person.name} بقيمة ${iqd(amt)}`, 'amber', true);
+      } else if (OP_TYPE === 'payment') {
+        snap('تسديد من ' + person.name);
+        let left = amt;
+        DB.debts.filter(d => d.personId === person.id && (d.total - d.paid) > 0).forEach(d => {
+          if (left <= 0) return;
+          const pay = Math.min(d.total - d.paid, left);
+          d.paid += pay;
+          left -= pay;
+        });
+        DB.cash.unshift({ id: 'c' + Date.now(), kind: 'in', title: 'تسديد من: ' + person.name, amount: amt, time: nowTxt() });
+        addLog(`${person.name} دفع تسديد دين بقيمة ${iqd(amt)}`, 'blue', true);
+      }
+      go('debts');
+      toast('تم حفظ العملية');
+    }
+
+    // ==================== 7) السجل والصندوق ====================
+    function renderLogs() {
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-blue-100 block">التتبع والمراجعة</span>
+            <h2 class="text-base font-extrabold">سجل الحركات</h2>
+          </div>
+          <button onclick="undoNow()" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold ${UNDO_STACK.length ? '' : 'opacity-50'}">↩️ تراجع خطوة</button>
+        </div>
+        <div class="space-y-2">
+          ${DB.logs.map((l, i) => `
+            <div class="card rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold leading-relaxed">${l.text}</div>
+                <div class="text-[10px] text-slate-400">${l.time}</div>
+              </div>
+              ${l.canUndo && i === 0 && UNDO_STACK.length ? `<button onclick="undoNow()" class="px-2.5 py-1.5 rounded-xl bg-blue-600/10 text-blue-600 text-[11px] font-extrabold shrink-0">استرجاع</button>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCashbox() {
+      const cIn = DB.cash.filter(c => c.kind === 'in').reduce((s, c) => s + c.amount, 0);
+      const cOut = DB.cash.filter(c => c.kind === 'out').reduce((s, c) => s + c.amount, 0);
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <button onclick="go('home')" class="w-8 h-8 rounded-xl bg-white/15 font-extrabold">→</button>
+              <h2 class="text-base font-extrabold">الصندوق والمصروفات</h2>
+            </div>
+            <button onclick="openOp('expense')" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 text-xs font-extrabold">+ مصروف</button>
+          </div>
+          <div class="grid grid-cols-3 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2 text-center">
+            <div><div class="text-[10px]">الوارد</div><div class="text-xs font-extrabold text-emerald-300">${iqd(cIn)}</div></div>
+            <div><div class="text-[10px]">الصادر</div><div class="text-xs font-extrabold text-rose-300">${iqd(cOut)}</div></div>
+            <div><div class="text-[10px]">الصافي</div><div class="text-xs font-extrabold">${iqd(cIn - cOut)}</div></div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          ${DB.cash.map(c => `
+            <div class="card rounded-2xl p-3 flex justify-between items-center">
+              <div><div class="text-xs font-extrabold">${c.title}</div><div class="text-[10px] text-slate-400">${c.time}</div></div>
+              <div class="text-xs font-extrabold ${c.kind === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${c.kind === 'in' ? '+' : '-'}${iqd(c.amount)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // ==================== 8) الإعدادات ====================
+    function renderSettings() {
+      const act = DB.people.filter(p => !p.deleted);
+      return `
+        <div class="hero rounded-3xl p-4 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center text-lg font-extrabold">ع</div>
+              <div><h2 class="text-base font-extrabold">علي حسن</h2><span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold">مدير الحسابات</span></div>
+            </div>
+            <button onclick="toggleDark()" class="w-9 h-9 rounded-xl bg-white/15">🌙</button>
+          </div>
+          <div class="grid grid-cols-3 divide-x divide-x-reverse divide-white/15 bg-black/20 rounded-2xl py-2 text-center">
+            <div><div class="text-sm font-extrabold">${act.length}</div><div class="text-[10px]">الأشخاص</div></div>
+            <div><div class="text-sm font-extrabold">${DB.debts.length}</div><div class="text-[10px]">الديون</div></div>
+            <div><div class="text-sm font-extrabold">${DB.logs.length}</div><div class="text-[10px]">الحركات</div></div>
+          </div>
+        </div>
+
+        <div class="card rounded-3xl p-3.5 space-y-2">
+          <div class="text-xs font-extrabold text-blue-600">المظهر وحجم الخط</div>
+          <div class="grid grid-cols-3 gap-2 text-xs font-extrabold">
+            <button onclick="setFs(13.5)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800">صغير</button>
+            <button onclick="setFs(15)" class="py-2 rounded-xl bg-blue-600 text-white">عادي</button>
+            <button onclick="setFs(17)" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800">كبير</button>
+          </div>
+        </div>
+
+        <div class="card rounded-3xl p-3.5 space-y-2">
+          <div class="text-xs font-extrabold text-blue-600">الأدوات</div>
+          <button onclick="go('cashbox')" class="w-full py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 flex justify-between text-xs font-extrabold"><span>💰 الصندوق والمصروفات</span><span>←</span></button>
+          <button onclick="openPdf(null)" class="w-full py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 flex justify-between text-xs font-extrabold"><span>📄 تصدير كشف الديون (PDF)</span><span>←</span></button>
+          <button onclick="downloadBackup()" class="w-full py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 flex justify-between text-xs font-extrabold"><span>💾 تنزيل نسخة احتياطية</span><span>←</span></button>
+          <button onclick="setupPin()" class="w-full py-2.5 px-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 flex justify-between text-xs font-extrabold"><span>🔒 قفل التطبيق (${DB.pin ? 'مفعّل' : 'غير مفعّل'})</span><span>←</span></button>
+        </div>
+
+        <div class="card rounded-3xl p-3.5 border-rose-200 dark:border-rose-900/40 space-y-2">
+          <div class="text-xs font-extrabold text-rose-600">منطقة الخطر</div>
+          <input id="delWord" placeholder="اكتب كلمة (حذف) لمسح كل البيانات" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs text-center font-bold outline-none" />
+          <button onclick="wipeAll()" class="w-full py-2.5 rounded-2xl bg-rose-600 text-white text-xs font-extrabold">حذف الحساب وكل البيانات نهائياً</button>
+        </div>
+
+        <div class="text-center text-[11px] font-bold text-slate-400 py-2">مكتب فدك · الإصدار 2.0.0</div>
+      `;
+    }
+
+    function downloadBackup() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' }));
+      a.download = `fadak-backup-${dOffset(0)}.json`;
+      a.click();
+      toast('تم تنزيل النسخة الاحتياطية');
+    }
+
+    function setupPin() {
+      const p = prompt('أدخل رمزاً سرياً (4 أرقام) أو اتركه فارغاً لإلغاء القفل:', DB.pin);
+      if (p === null) return;
+      DB.pin = p.trim();
+      save();
+      render();
+      toast(DB.pin ? 'تم تفعيل القفل' : 'تم إلغاء القفل');
+    }
+
+    function checkUnlock() {
+      if (document.getElementById('unlockPin').value === DB.pin) {
+        document.getElementById('lockScreen').classList.add('hidden');
+      } else toast('الرمز غير صحيح');
+    }
+
+    function wipeAll() {
+      if (document.getElementById('delWord').value.trim() !== 'حذف') return toast('اكتب كلمة "حذف" أولاً');
+      localStorage.removeItem('fadak_fast_v3');
+      location.reload();
+    }
+
+    // ==================== كشف الحساب PDF ====================
+    function openPdf(pid) {
+      const target = pid ? DB.people.filter(p => p.id === pid) : DB.people.filter(p => !p.deleted);
+      document.getElementById('pdfTitle').textContent = pid && target[0] ? `مكتب فدك · كشف حساب (${target[0].name})` : 'مكتب فدك · كشف الديون الشامل';
+      document.getElementById('pdfDate').textContent = 'التاريخ: ' + nowTxt();
+      let gTot = 0, gPaid = 0, gRem = 0;
+      const rows = [];
+      target.forEach(p => {
+        DB.debts.filter(d => d.personId === p.id).forEach(d => {
+          const rem = Math.max(0, d.total - d.paid);
+          gTot += d.total; gPaid += d.paid; gRem += rem;
+          rows.push(`<tr><td class="p-2 font-extrabold">${p.name}</td><td class="p-2">${iqd(d.total)}</td><td class="p-2 text-emerald-600">${iqd(d.paid)}</td><td class="p-2 font-extrabold text-rose-600">${iqd(rem)}</td><td class="p-2">${d.due}</td></tr>`);
+        });
+      });
+      document.getElementById('pdfSummary').innerHTML = `
+        <div><span class="text-[10px] text-slate-400 block">الإجمالي</span><b>${iqd(gTot)}</b></div>
+        <div><span class="text-[10px] text-slate-400 block">المسدد</span><b class="text-emerald-600">${iqd(gPaid)}</b></div>
+        <div><span class="text-[10px] text-slate-400 block">المتبقي</span><b class="text-rose-600">${iqd(gRem)}</b></div>
+      `;
+      document.getElementById('pdfBody').innerHTML = rows.join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">لا توجد معاملات</td></tr>';
+      document.getElementById('pdfModal').classList.remove('hidden');
+    }
+
+    function downloadPdfHtml() {
+      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف مكتب فدك</title><style>body{font-family:Tahoma,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:right}th{background:#1d4ed8;color:#fff}</style></head><body><h2>${document.getElementById('pdfTitle').textContent}</h2><p>${document.getElementById('pdfDate').textContent}</p><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>المسدد</th><th>المتبقي</th><th>الموعد</th></tr></thead><tbody>${document.getElementById('pdfBody').innerHTML}</tbody></table></body></html>`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      a.download = `كشف-مكتب-فدك-${dOffset(0)}.html`;
+      a.click();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (VIEW === 'home') app.innerHTML = renderHome();
+      else if (VIEW === 'flights') app.innerHTML = renderFlights();
+      else if (VIEW === 'platforms') app.innerHTML = renderPlatforms();
+      else if (VIEW === 'posts') app.innerHTML = renderPosts();
+      else if (VIEW === 'people') app.innerHTML = renderPeople();
+      else if (VIEW === 'debts') app.innerHTML = renderDebts();
+      else if (VIEW === 'person') app.innerHTML = renderPersonAccount();
+      else if (VIEW === 'add') app.innerHTML = renderAddSelect();
+      else if (VIEW === 'op-form') app.innerHTML = renderOpForm();
+      else if (VIEW === 'logs') app.innerHTML = renderLogs();
+      else if (VIEW === 'cashbox') app.innerHTML = renderCashbox();
+      else if (VIEW === 'settings') app.innerHTML = renderSettings();
+    }
+
+    if (localStorage.getItem('fadak_dark_v3') === '1') document.documentElement.classList.add('dark');
+    const savedFs = localStorage.getItem('fadak_fs_v3');
+    if (savedFs) document.documentElement.style.setProperty('--fs', savedFs + 'px');
+    if (DB.pin) document.getElementById('lockScreen').classList.remove('hidden');
+    render();
+    setTimeout(() => {
+      const sp = document.getElementById('splashScreen');
+      if (sp) { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 300); }
+    }, 550);
+  </script>
+</body>
+</html>
